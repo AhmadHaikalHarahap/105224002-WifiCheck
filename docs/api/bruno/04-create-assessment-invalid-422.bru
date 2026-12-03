@@ -1,0 +1,27 @@
+meta {
+  name: 04 Create Assessment Validation Error (422)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/assessments
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "ssid": "",
+    "securityProtocol": "wpa99",
+    "passwordProtection": "enabled",
+    "wpsEnabled": "disabled",
+    "firmwareStatus": "up-to-date"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.headers['content-type']: contains application/problem+json
+  res.body.status: eq 422
+}

@@ -1,0 +1,24 @@
+meta {
+  name: 06 Patch Assessment Valid (200)
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/assessments/{{seedIdClean}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "wpsEnabled": "enabled",
+    "notes": "WPS diaktifkan sementara saat pengujian PATCH"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.wpsEnabled: eq enabled
+  res.body.riskLevel: eq medium
+}

@@ -1,0 +1,17 @@
+meta {
+  name: 05 Get Assessment Not Found (404)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/assessments/99999999-9999-4999-8999-999999999999
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.headers['content-type']: contains application/problem+json
+  res.body.status: eq 404
+}

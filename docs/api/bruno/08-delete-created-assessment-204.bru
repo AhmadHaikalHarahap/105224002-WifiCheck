@@ -1,0 +1,15 @@
+meta {
+  name: 08 Delete Created Assessment (204)
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/assessments/{{createdAssessmentId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}

@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # Server lokal memang dipakai selama praktikum Modul 8
+  no-server-example.com: off

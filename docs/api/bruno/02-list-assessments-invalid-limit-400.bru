@@ -1,0 +1,21 @@
+meta {
+  name: 02 List Assessments Invalid Limit (400)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/assessments?limit=500
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 500
+}
+
+assert {
+  res.status: eq 400
+  res.headers['content-type']: contains application/problem+json
+  res.body.status: eq 400
+}
