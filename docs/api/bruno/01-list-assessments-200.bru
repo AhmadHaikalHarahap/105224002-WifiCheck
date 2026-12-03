@@ -1,0 +1,22 @@
+meta {
+  name: 01 List Assessments (200)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/assessments?page=1&limit=2
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  limit: 2
+}
+
+assert {
+  res.status: eq 200
+  res.body.meta.limit: eq 2
+  res.body.data.length: lte 2
+}

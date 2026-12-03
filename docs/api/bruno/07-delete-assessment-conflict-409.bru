@@ -1,0 +1,17 @@
+meta {
+  name: 07 Delete Assessment Conflict (409)
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/assessments/{{seedIdProtected}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.headers['content-type']: contains application/problem+json
+  res.body.status: eq 409
+}

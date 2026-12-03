@@ -1,0 +1,34 @@
+meta {
+  name: 03 Create Assessment Valid (201)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/assessments
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "ssid": "Router-Perpustakaan-Lt2",
+    "securityProtocol": "wpa3",
+    "passwordProtection": "enabled",
+    "wpsEnabled": "disabled",
+    "firmwareStatus": "up-to-date",
+    "notes": "Pengujian POST dari koleksi Bruno"
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && res.body && res.body.id) {
+    bru.setVar("createdAssessmentId", res.body.id);
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.headers.location: isDefined
+  res.body.riskLevel: eq low
+}
