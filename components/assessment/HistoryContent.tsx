@@ -18,10 +18,14 @@ import type { Assessment, RiskLevel } from '@/types/assessment';
 
 interface HistoryContentProps {
     assessments: Assessment[];
+    waktuDiambil?: string;
+    kartuCuaca?: React.ReactNode;
 }
 
 export default function HistoryContent({
     assessments,
+    waktuDiambil,
+    kartuCuaca,
 }: HistoryContentProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedRisk, setSelectedRisk] = useState<'all' | RiskLevel>('all');
@@ -72,6 +76,14 @@ export default function HistoryContent({
                         </p>
                     </div>
                 </aside>
+
+                {waktuDiambil && (
+                    <p className="text-xs text-slate-500">
+                        Data diambil pukul {waktuDiambil} WIB
+                    </p>
+                )}
+
+                {kartuCuaca}
 
                 {/* Search, Filter, and New Check */}
                 <div className="rounded-xl border border-card-border bg-card p-5 shadow-xs">
