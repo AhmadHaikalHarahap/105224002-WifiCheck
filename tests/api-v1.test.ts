@@ -78,19 +78,43 @@ async function expectProblemDetails(res: Response, status: number) {
 describe('REST API v1 & RFC 9457 Problem Details', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.ENCRYPTION_KEY =
+      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
   });
 
   describe('GET /api/v1/assessments', () => {
-    it('mengembalikan 200 dan daftar assessment milik USER', async () => {
+    it('mengembalikan 200 dan daftar assessment milik USER tanpa membocorkan *_enc', async () => {
       mockAmbilSesi.mockResolvedValue({ user: userA });
-      mockTransaction.mockResolvedValue([[{ id: validId, ssid: 'WiFi-A' }], 1]);
+      mockTransaction.mockResolvedValue([
+        [
+          {
+            id: validId,
+            ssid: 'WiFi-A',
+            securityProtocol: 'wpa2',
+            passwordProtection: 'enabled',
+            wpsEnabled: 'disabled',
+            firmwareStatus: 'up-to-date',
+            notes: '',
+            riskLevel: 'low',
+            summary: 'Aman',
+            recommendations: ['Pertahankan'],
+            createdAt: new Date(),
+          },
+        ],
+        1,
+      ]);
 
       const req = new NextRequest('http://localhost/api/v1/assessments?page=1&limit=10');
       const res = await listAssessments(req);
 
       expect(res.status).toBe(200);
-      const body = (await res.json()) as { data: unknown[]; meta: { total: number } };
+      const body = (await res.json()) as {
+        data: Array<Record<string, unknown>>;
+        meta: { total: number };
+      };
       expect(body.data).toHaveLength(1);
+      expect(body.data[0].ssid).toBe('WiFi-A');
+      expect(body.data[0].ssid_enc).toBeUndefined();
       expect(body.meta.total).toBe(1);
     });
 
@@ -112,7 +136,19 @@ describe('REST API v1 & RFC 9457 Problem Details', () => {
   describe('POST /api/v1/assessments', () => {
     it('mengembalikan 201 saat USER membuat assessment valid', async () => {
       mockAmbilSesi.mockResolvedValue({ user: userA });
-      mockCreate.mockResolvedValue({ id: validId, ssid: 'WiFi-Baru' });
+      mockCreate.mockImplementation(async ({ data }) => ({
+        id: data.id,
+        ssid_enc: data.ssid_enc,
+        securityProtocol_enc: data.securityProtocol_enc,
+        passwordProtection_enc: data.passwordProtection_enc,
+        wpsEnabled_enc: data.wpsEnabled_enc,
+        firmwareStatus_enc: data.firmwareStatus_enc,
+        notes_enc: data.notes_enc,
+        summary_enc: data.summary_enc,
+        recommendations_enc: data.recommendations_enc,
+        riskLevel: data.riskLevel,
+        createdAt: new Date(),
+      }));
 
       const req = new Request('http://localhost/api/v1/assessments', {
         method: 'POST',
@@ -129,7 +165,7 @@ describe('REST API v1 & RFC 9457 Problem Details', () => {
 
       const res = await createAssessment(req);
       expect(res.status).toBe(201);
-      expect(res.headers.get('Location')).toBe(`/api/v1/assessments/${validId}`);
+      expect(res.headers.get('Location')).toMatch(/^\/api\/v1\/assessments\//);
     });
 
     it('mengembalikan 403 RFC 9457 saat AUDITOR mencoba membuat assessment', async () => {
@@ -183,6 +219,7 @@ describe('REST API v1 & RFC 9457 Problem Details', () => {
     it('mengembalikan 200 saat USER pemilik mengubah assessment', async () => {
       mockAmbilSesi.mockResolvedValue({ user: userA });
       mockFindUnique.mockResolvedValue({
+        id: validId,
         pemilikId: 'user-a',
         ssid: 'WiFi-Lama',
         securityProtocol: 'wpa2',
@@ -190,8 +227,22 @@ describe('REST API v1 & RFC 9457 Problem Details', () => {
         wpsEnabled: 'disabled',
         firmwareStatus: 'up-to-date',
         notes: '',
+        summary: 'Ringkasan',
+        recommendations: ['Rec 1'],
       });
-      mockUpdate.mockResolvedValue({ id: validId, ssid: 'WiFi-Baru' });
+      mockUpdate.mockImplementation(async ({ data }) => ({
+        id: validId,
+        ssid_enc: data.ssid_enc,
+        securityProtocol_enc: data.securityProtocol_enc,
+        passwordProtection_enc: data.passwordProtection_enc,
+        wpsEnabled_enc: data.wpsEnabled_enc,
+        firmwareStatus_enc: data.firmwareStatus_enc,
+        notes_enc: data.notes_enc,
+        summary_enc: data.summary_enc,
+        recommendations_enc: data.recommendations_enc,
+        riskLevel: data.riskLevel,
+        createdAt: new Date(),
+      }));
 
       const res = await patchAssessment(
         new Request(`http://localhost/api/v1/assessments/${validId}`, {
@@ -262,7 +313,16 @@ describe('REST API v1 & RFC 9457 Problem Details', () => {
       mockAmbilSesi.mockResolvedValue({ user: auditor });
       mockFindUnique.mockResolvedValue({
         pemilikId: 'user-a',
-        findings: [{ id: 'f-1', title: 'WPS aktif', severity: 'medium', isManual: false }],
+        findings: [
+          {
+            id: 'f-1',
+            assessmentId: validId,
+            title: 'WPS aktif',
+            description: 'Deskripsi temuan',
+            severity: 'medium',
+            isManual: false,
+          },
+        ],
       });
 
       const res = await listFindings(

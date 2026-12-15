@@ -1,12 +1,17 @@
 
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { assessmentSchema } from '@/lib/skema';
 import { performAssessment } from '@/lib/assessment-rules';
 import { prisma } from '@/lib/prisma';
-import type { Prisma } from '@/lib/generated/prisma/client';
+import { Prisma } from '@/lib/generated/prisma/client';
 import { bolehBuatAssessment, wajibSesiAction } from '@/lib/rbac';
+import {
+    encryptAssessmentFields,
+    encryptFindingFields,
+} from '@/lib/assessment-crypto';
 
 export interface CreateAssessmentState {
     success: boolean;
@@ -74,26 +79,60 @@ export async function createAssessmentAction(
 
         // Jalankan aturan penilaian keamanan WiFi
         const result = performAssessment(input);
+        const assessmentId = randomUUID();
+        const encryptedAssessment = encryptAssessmentFields(assessmentId, {
+            ssid: input.ssid,
+            securityProtocol: input.securityProtocol,
+            passwordProtection: input.passwordProtection,
+            wpsEnabled: input.wpsEnabled,
+            firmwareStatus: input.firmwareStatus,
+            notes: input.notes,
+            summary: result.summary,
+            recommendations: result.recommendations,
+        });
 
-        // Simpan assessment dan findings sekaligus
+        // Simpan assessment dan findings sekaligus (plaintext null + ciphertext AES-256-GCM)
         const savedAssessment = await prisma.assessment.create({
             data: {
+                id: assessmentId,
                 pemilikId: pengguna.id,
-                ssid: input.ssid,
-                securityProtocol: input.securityProtocol,
-                passwordProtection: input.passwordProtection,
-                wpsEnabled: input.wpsEnabled,
-                firmwareStatus: input.firmwareStatus,
-                notes: input.notes,
+                ssid: null,
+                securityProtocol: null,
+                passwordProtection: null,
+                wpsEnabled: null,
+                firmwareStatus: null,
+                notes: null,
                 riskLevel: result.riskLevel,
-                summary: result.summary,
-                recommendations: result.recommendations as Prisma.InputJsonValue,
+                summary: null,
+                recommendations: Prisma.DbNull,
+                ssid_enc: encryptedAssessment.ssid_enc as unknown as Prisma.InputJsonValue,
+                securityProtocol_enc: encryptedAssessment.securityProtocol_enc as unknown as Prisma.InputJsonValue,
+                passwordProtection_enc: encryptedAssessment.passwordProtection_enc as unknown as Prisma.InputJsonValue,
+                wpsEnabled_enc: encryptedAssessment.wpsEnabled_enc as unknown as Prisma.InputJsonValue,
+                firmwareStatus_enc: encryptedAssessment.firmwareStatus_enc as unknown as Prisma.InputJsonValue,
+                notes_enc: encryptedAssessment.notes_enc as unknown as Prisma.InputJsonValue,
+                summary_enc: encryptedAssessment.summary_enc as unknown as Prisma.InputJsonValue,
+                recommendations_enc: encryptedAssessment.recommendations_enc as unknown as Prisma.InputJsonValue,
                 findings: {
-                    create: result.findings.map((finding) => ({
-                        title: finding.title,
-                        description: finding.description,
-                        severity: finding.severity,
-                    })),
+                    create: result.findings.map((finding) => {
+                        const findingId = randomUUID();
+                        const encryptedFinding = encryptFindingFields(
+                            assessmentId,
+                            findingId,
+                            {
+                                title: finding.title,
+                                description: finding.description,
+                            },
+                        );
+                        return {
+                            id: findingId,
+                            title: null,
+                            description: null,
+                            title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
+                            description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
+                            severity: finding.severity,
+                        };
+                    }),
                 },
             },
             select: {

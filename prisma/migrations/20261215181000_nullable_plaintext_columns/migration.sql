@@ -1,0 +1,15 @@
+-- AlterTable
+ALTER TABLE "Assessment"
+ALTER COLUMN "ssid" DROP NOT NULL,
+ALTER COLUMN "securityProtocol" DROP NOT NULL,
+ALTER COLUMN "passwordProtection" DROP NOT NULL,
+ALTER COLUMN "wpsEnabled" DROP NOT NULL,
+ALTER COLUMN "firmwareStatus" DROP NOT NULL,
+ALTER COLUMN "notes" DROP NOT NULL,
+ALTER COLUMN "summary" DROP NOT NULL,
+ALTER COLUMN "recommendations" DROP NOT NULL;
+
+-- AlterTable
+ALTER TABLE "Finding"
+ALTER COLUMN "title" DROP NOT NULL,
+ALTER COLUMN "description" DROP NOT NULL;

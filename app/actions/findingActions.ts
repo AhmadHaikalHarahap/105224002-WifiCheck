@@ -1,10 +1,13 @@
 
 'use server';
 
+import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@/lib/generated/prisma/client';
 import { bolehKelolaFinding, wajibSesiAction } from '@/lib/rbac';
+import { encryptFindingFields } from '@/lib/assessment-crypto';
 
 const uuidSchema = z.string().uuid('ID tidak valid.');
 
@@ -81,11 +84,20 @@ export async function createFindingAction(formData: FormData) {
             };
         }
 
+        const findingId = randomUUID();
+        const encryptedFinding = encryptFindingFields(assessment.id, findingId, {
+            title: validation.data.title,
+            description: validation.data.description,
+        });
+
         await prisma.finding.create({
             data: {
+                id: findingId,
                 assessmentId: assessment.id,
-                title: validation.data.title,
-                description: validation.data.description,
+                title: null,
+                description: null,
+                title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
+                description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
                 severity: validation.data.severity,
                 isManual: true,
             },
@@ -159,6 +171,15 @@ export async function updateFindingAction(formData: FormData) {
             };
         }
 
+        const encryptedFinding = encryptFindingFields(
+            assessmentValidation.data,
+            idValidation.data,
+            {
+                title: validation.data.title,
+                description: validation.data.description,
+            },
+        );
+
         const result = await prisma.finding.updateMany({
             where: {
                 id: idValidation.data,
@@ -166,8 +187,10 @@ export async function updateFindingAction(formData: FormData) {
                 isManual: true,
             },
             data: {
-                title: validation.data.title,
-                description: validation.data.description,
+                title: null,
+                description: null,
+                title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
+                description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
                 severity: validation.data.severity,
             },
         });

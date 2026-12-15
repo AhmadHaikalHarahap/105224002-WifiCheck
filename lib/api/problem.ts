@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { Prisma } from '@/lib/generated/prisma/client';
 import { skemaIdAssessment } from '@/lib/skema';
+import {
+  decryptAssessmentFields,
+  type AssessmentRecordForDecryption,
+} from '@/lib/assessment-crypto';
 
 /**
  * Daftar kolom Assessment yang dikembalikan secara konsisten oleh REST API v1.
@@ -18,6 +22,37 @@ export const assessmentSelect = {
   recommendations: true,
   createdAt: true,
 } satisfies Prisma.AssessmentSelect;
+
+export const assessmentEncryptedSelect = {
+  ...assessmentSelect,
+  ssid_enc: true,
+  securityProtocol_enc: true,
+  passwordProtection_enc: true,
+  wpsEnabled_enc: true,
+  firmwareStatus_enc: true,
+  notes_enc: true,
+  summary_enc: true,
+  recommendations_enc: true,
+} satisfies Prisma.AssessmentSelect;
+
+export function formatDecryptedAssessment(
+  row: AssessmentRecordForDecryption & { riskLevel: string; createdAt: Date },
+) {
+  const dec = decryptAssessmentFields(row);
+  return {
+    id: row.id,
+    ssid: dec.ssid,
+    securityProtocol: dec.securityProtocol,
+    passwordProtection: dec.passwordProtection,
+    wpsEnabled: dec.wpsEnabled,
+    firmwareStatus: dec.firmwareStatus,
+    notes: dec.notes,
+    riskLevel: row.riskLevel,
+    summary: dec.summary,
+    recommendations: dec.recommendations,
+    createdAt: row.createdAt,
+  };
+}
 
 /**
  * Membentuk respons galat berformat Problem Details (RFC 9457)

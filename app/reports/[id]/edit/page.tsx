@@ -4,6 +4,10 @@ import { notFound, redirect } from 'next/navigation';
 
 import { prisma } from '@/lib/prisma';
 import { bolehUbahAssessment, wajibSesiAction } from '@/lib/rbac';
+import {
+    decryptAssessmentFields,
+    decryptFindingFields,
+} from '@/lib/assessment-crypto';
 import type {
     Assessment,
     RiskLevel,
@@ -60,26 +64,30 @@ async function EditAssessmentData({ params }: EditPageProps) {
         redirect(`/reports/${id}`);
     }
 
+    const dec = decryptAssessmentFields(item);
+
     const assessment: Assessment = {
         id: item.id,
-        ssid: item.ssid,
-        securityProtocol: item.securityProtocol as SecurityProtocol,
-        passwordProtection: item.passwordProtection as ProtectionStatus,
-        wpsEnabled: item.wpsEnabled as ProtectionStatus,
-        firmwareStatus: item.firmwareStatus as FirmwareStatus,
-        notes: item.notes,
+        ssid: dec.ssid,
+        securityProtocol: dec.securityProtocol as SecurityProtocol,
+        passwordProtection: dec.passwordProtection as ProtectionStatus,
+        wpsEnabled: dec.wpsEnabled as ProtectionStatus,
+        firmwareStatus: dec.firmwareStatus as FirmwareStatus,
+        notes: dec.notes,
         riskLevel: item.riskLevel as RiskLevel,
-        summary: item.summary,
-        recommendations: Array.isArray(item.recommendations)
-            ? item.recommendations.filter(
-                (value): value is string => typeof value === 'string',
-            )
-            : [],
-        findings: item.findings.map((finding) => ({
-            title: finding.title,
-            description: finding.description,
-            severity: finding.severity as RiskLevel,
-        })),
+        summary: dec.summary,
+        recommendations: dec.recommendations,
+        findings: item.findings.map((finding) => {
+            const decF = decryptFindingFields({
+                ...finding,
+                assessmentId: item.id,
+            });
+            return {
+                title: decF.title,
+                description: decF.description,
+                severity: finding.severity as RiskLevel,
+            };
+        }),
         createdAt: item.createdAt.toISOString(),
     };
 

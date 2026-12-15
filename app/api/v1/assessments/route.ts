@@ -1,14 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import type { Prisma } from '@/lib/generated/prisma/client';
+import { Prisma } from '@/lib/generated/prisma/client';
 import { performAssessment } from '@/lib/assessment-rules';
 import {
-  assessmentSelect,
+  assessmentEncryptedSelect,
   bacaJson,
+  formatDecryptedAssessment,
   galatValidasi,
   problem,
 } from '@/lib/api/problem';
+import {
+  encryptAssessmentFields,
+  encryptFindingFields,
+} from '@/lib/assessment-crypto';
 import { skemaAssessmentBaru, skemaKueriAssessment } from '@/lib/skema';
 import {
   bolehBuatAssessment,
@@ -40,16 +46,18 @@ export async function GET(request: NextRequest) {
     ...(securityProtocol ? { securityProtocol } : {}),
   };
 
-  const [data, total] = await prisma.$transaction([
+  const [rows, total] = await prisma.$transaction([
     prisma.assessment.findMany({
       where,
-      select: assessmentSelect,
+      select: assessmentEncryptedSelect,
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
     }),
     prisma.assessment.count({ where }),
   ]);
+
+  const data = rows.map((row) => formatDecryptedAssessment(row));
 
   return Response.json({
     data,
@@ -79,30 +87,62 @@ export async function POST(request: Request) {
 
   const input = hasil.data;
   const analisis = performAssessment(input);
+  const assessmentId = randomUUID();
+  const enc = encryptAssessmentFields(assessmentId, {
+    ssid: input.ssid,
+    securityProtocol: input.securityProtocol,
+    passwordProtection: input.passwordProtection,
+    wpsEnabled: input.wpsEnabled,
+    firmwareStatus: input.firmwareStatus,
+    notes: input.notes,
+    summary: analisis.summary,
+    recommendations: analisis.recommendations,
+  });
 
-  const item = await prisma.assessment.create({
+  const row = await prisma.assessment.create({
     data: {
+      id: assessmentId,
       pemilikId: authRes.pengguna.id,
-      ssid: input.ssid,
-      securityProtocol: input.securityProtocol,
-      passwordProtection: input.passwordProtection,
-      wpsEnabled: input.wpsEnabled,
-      firmwareStatus: input.firmwareStatus,
-      notes: input.notes,
+      ssid: null,
+      securityProtocol: null,
+      passwordProtection: null,
+      wpsEnabled: null,
+      firmwareStatus: null,
+      notes: null,
       riskLevel: analisis.riskLevel,
-      summary: analisis.summary,
-      recommendations: analisis.recommendations as Prisma.InputJsonValue,
+      summary: null,
+      recommendations: Prisma.DbNull,
+      ssid_enc: enc.ssid_enc as unknown as Prisma.InputJsonValue,
+      securityProtocol_enc: enc.securityProtocol_enc as unknown as Prisma.InputJsonValue,
+      passwordProtection_enc: enc.passwordProtection_enc as unknown as Prisma.InputJsonValue,
+      wpsEnabled_enc: enc.wpsEnabled_enc as unknown as Prisma.InputJsonValue,
+      firmwareStatus_enc: enc.firmwareStatus_enc as unknown as Prisma.InputJsonValue,
+      notes_enc: enc.notes_enc as unknown as Prisma.InputJsonValue,
+      summary_enc: enc.summary_enc as unknown as Prisma.InputJsonValue,
+      recommendations_enc: enc.recommendations_enc as unknown as Prisma.InputJsonValue,
       findings: {
-        create: analisis.findings.map((finding) => ({
-          title: finding.title,
-          description: finding.description,
-          severity: finding.severity,
-          isManual: false,
-        })),
+        create: analisis.findings.map((finding) => {
+          const findingId = randomUUID();
+          const fEnc = encryptFindingFields(assessmentId, findingId, {
+            title: finding.title,
+            description: finding.description,
+          });
+          return {
+            id: findingId,
+            title: null,
+            description: null,
+            title_enc: fEnc.title_enc as unknown as Prisma.InputJsonValue,
+            description_enc: fEnc.description_enc as unknown as Prisma.InputJsonValue,
+            severity: finding.severity,
+            isManual: false,
+          };
+        }),
       },
     },
-    select: assessmentSelect,
+    select: assessmentEncryptedSelect,
   });
+
+  const item = formatDecryptedAssessment(row);
 
   return Response.json(item, {
     status: 201,

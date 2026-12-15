@@ -68,6 +68,15 @@ describe('RBAC dan Kontrol Kepemilikan Assessment', () => {
     mockFindUnique.mockResolvedValue({
       id: validId,
       ssid: 'WiFi-A',
+      securityProtocol: 'wpa2',
+      passwordProtection: 'enabled',
+      wpsEnabled: 'disabled',
+      firmwareStatus: 'up-to-date',
+      notes: '',
+      riskLevel: 'low',
+      summary: 'Aman',
+      recommendations: ['Pertahankan'],
+      createdAt: new Date(),
       pemilikId: 'user-a',
     });
 
@@ -168,6 +177,15 @@ describe('RBAC dan Kontrol Kepemilikan Assessment', () => {
     mockFindUnique.mockResolvedValue({
       id: validId,
       ssid: 'WiFi-A',
+      securityProtocol: 'wpa2',
+      passwordProtection: 'enabled',
+      wpsEnabled: 'disabled',
+      firmwareStatus: 'up-to-date',
+      notes: '',
+      riskLevel: 'low',
+      summary: 'Aman',
+      recommendations: ['Pertahankan'],
+      createdAt: new Date(),
       pemilikId: 'user-a',
     });
 

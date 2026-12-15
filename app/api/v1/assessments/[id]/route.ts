@@ -1,6 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '@/lib/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { performAssessment } from '@/lib/assessment-rules';
+import {
+  decryptAssessmentFields,
+  encryptAssessmentFields,
+  encryptFindingFields,
+} from '@/lib/assessment-crypto';
 import {
   bolehBacaAssessment,
   bolehHapusAssessment,
@@ -9,9 +15,10 @@ import {
   wajibSesiApi,
 } from '@/lib/rbac';
 import {
-  assessmentSelect,
+  assessmentEncryptedSelect,
   bacaId,
   bacaJson,
+  formatDecryptedAssessment,
   galatValidasi,
   problem,
 } from '@/lib/api/problem';
@@ -49,7 +56,7 @@ export async function GET(request: Request, { params }: Ctx) {
   const item = await prisma.assessment.findUnique({
     where: { id },
     select: {
-      ...assessmentSelect,
+      ...assessmentEncryptedSelect,
       pemilikId: true,
     },
   });
@@ -59,8 +66,7 @@ export async function GET(request: Request, { params }: Ctx) {
     return responDilarang('Anda tidak memiliki izin untuk melihat assessment ini.');
   }
 
-  const { pemilikId: _pemilikId, ...data } = item;
-  return Response.json(data);
+  return Response.json(formatDecryptedAssessment(item));
 }
 
 // PATCH /api/v1/assessments/{id}: ubah sebagian field dan hitung ulang analisis otomatis
@@ -74,13 +80,24 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const eksisting = await prisma.assessment.findUnique({
     where: { id },
     select: {
+      id: true,
       pemilikId: true,
       ssid: true,
+      ssid_enc: true,
       securityProtocol: true,
+      securityProtocol_enc: true,
       passwordProtection: true,
+      passwordProtection_enc: true,
       wpsEnabled: true,
+      wpsEnabled_enc: true,
       firmwareStatus: true,
+      firmwareStatus_enc: true,
       notes: true,
+      notes_enc: true,
+      summary: true,
+      summary_enc: true,
+      recommendations: true,
+      recommendations_enc: true,
     },
   });
 
@@ -95,48 +112,73 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const hasil = skemaAssessmentUbah.safeParse(body.data);
   if (!hasil.success) return galatValidasi(hasil.error);
 
+  const terdekripsi = decryptAssessmentFields(eksisting);
+
   const gabungan = {
-    ssid: hasil.data.ssid ?? eksisting.ssid,
+    ssid: hasil.data.ssid ?? terdekripsi.ssid,
     securityProtocol: (hasil.data.securityProtocol ??
-      eksisting.securityProtocol) as SecurityProtocol,
+      terdekripsi.securityProtocol) as SecurityProtocol,
     passwordProtection: (hasil.data.passwordProtection ??
-      eksisting.passwordProtection) as ProtectionStatus,
+      terdekripsi.passwordProtection) as ProtectionStatus,
     wpsEnabled: (hasil.data.wpsEnabled ??
-      eksisting.wpsEnabled) as ProtectionStatus,
+      terdekripsi.wpsEnabled) as ProtectionStatus,
     firmwareStatus: (hasil.data.firmwareStatus ??
-      eksisting.firmwareStatus) as FirmwareStatus,
-    notes: hasil.data.notes ?? eksisting.notes,
+      terdekripsi.firmwareStatus) as FirmwareStatus,
+    notes: hasil.data.notes ?? terdekripsi.notes,
   };
 
   const analisis = performAssessment(gabungan);
+  const enc = encryptAssessmentFields(id, {
+    ...gabungan,
+    summary: analisis.summary,
+    recommendations: analisis.recommendations,
+  });
 
   try {
     const diperbarui = await prisma.assessment.update({
       where: { id },
       data: {
-        ssid: gabungan.ssid,
-        securityProtocol: gabungan.securityProtocol,
-        passwordProtection: gabungan.passwordProtection,
-        wpsEnabled: gabungan.wpsEnabled,
-        firmwareStatus: gabungan.firmwareStatus,
-        notes: gabungan.notes,
+        ssid: null,
+        securityProtocol: null,
+        passwordProtection: null,
+        wpsEnabled: null,
+        firmwareStatus: null,
+        notes: null,
         riskLevel: analisis.riskLevel,
-        summary: analisis.summary,
-        recommendations: analisis.recommendations as Prisma.InputJsonValue,
+        summary: null,
+        recommendations: Prisma.DbNull,
+        ssid_enc: enc.ssid_enc as unknown as Prisma.InputJsonValue,
+        securityProtocol_enc: enc.securityProtocol_enc as unknown as Prisma.InputJsonValue,
+        passwordProtection_enc: enc.passwordProtection_enc as unknown as Prisma.InputJsonValue,
+        wpsEnabled_enc: enc.wpsEnabled_enc as unknown as Prisma.InputJsonValue,
+        firmwareStatus_enc: enc.firmwareStatus_enc as unknown as Prisma.InputJsonValue,
+        notes_enc: enc.notes_enc as unknown as Prisma.InputJsonValue,
+        summary_enc: enc.summary_enc as unknown as Prisma.InputJsonValue,
+        recommendations_enc: enc.recommendations_enc as unknown as Prisma.InputJsonValue,
         findings: {
           deleteMany: { isManual: false },
-          create: analisis.findings.map((f) => ({
-            title: f.title,
-            description: f.description,
-            severity: f.severity,
-            isManual: false,
-          })),
+          create: analisis.findings.map((f) => {
+            const findingId = randomUUID();
+            const fEnc = encryptFindingFields(id, findingId, {
+              title: f.title,
+              description: f.description,
+            });
+            return {
+              id: findingId,
+              title: null,
+              description: null,
+              title_enc: fEnc.title_enc as unknown as Prisma.InputJsonValue,
+              description_enc: fEnc.description_enc as unknown as Prisma.InputJsonValue,
+              severity: f.severity,
+              isManual: false,
+            };
+          }),
         },
       },
-      select: assessmentSelect,
+      select: assessmentEncryptedSelect,
     });
 
-    return Response.json(diperbarui);
+    return Response.json(formatDecryptedAssessment(diperbarui));
   } catch (e) {
     if (rekamanTidakAda(e)) return tidakAda(id);
     throw e;

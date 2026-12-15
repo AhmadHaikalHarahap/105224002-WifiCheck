@@ -8,6 +8,10 @@ import {
   bolehUbahAssessment,
   wajibSesiAction,
 } from '@/lib/rbac';
+import {
+  decryptAssessmentFields,
+  decryptFindingFields,
+} from '@/lib/assessment-crypto';
 
 import type {
   Assessment,
@@ -75,43 +79,46 @@ async function ReportDetailData({ params }: ReportPageProps) {
     notFound();
   }
 
+  const dec = decryptAssessmentFields(databaseAssessment);
+
   const assessment: Assessment = {
     id: databaseAssessment.id,
-    ssid: databaseAssessment.ssid,
-    securityProtocol:
-      databaseAssessment.securityProtocol as SecurityProtocol,
-    passwordProtection:
-      databaseAssessment.passwordProtection as ProtectionStatus,
-    wpsEnabled:
-      databaseAssessment.wpsEnabled as ProtectionStatus,
-    firmwareStatus:
-      databaseAssessment.firmwareStatus as FirmwareStatus,
-    notes: databaseAssessment.notes,
+    ssid: dec.ssid,
+    securityProtocol: dec.securityProtocol as SecurityProtocol,
+    passwordProtection: dec.passwordProtection as ProtectionStatus,
+    wpsEnabled: dec.wpsEnabled as ProtectionStatus,
+    firmwareStatus: dec.firmwareStatus as FirmwareStatus,
+    notes: dec.notes,
     riskLevel: databaseAssessment.riskLevel as RiskLevel,
-    summary: databaseAssessment.summary,
-
-    recommendations: Array.isArray(databaseAssessment.recommendations)
-      ? databaseAssessment.recommendations.filter(
-        (value): value is string => typeof value === 'string',
-      )
-      : [],
-
-    findings: databaseAssessment.findings.map((finding) => ({
-      title: finding.title,
-      description: finding.description,
-      severity: finding.severity as RiskLevel,
-    })),
-
+    summary: dec.summary,
+    recommendations: dec.recommendations,
+    findings: databaseAssessment.findings.map((finding) => {
+      const decF = decryptFindingFields({
+        ...finding,
+        assessmentId: databaseAssessment.id,
+      });
+      return {
+        title: decF.title,
+        description: decF.description,
+        severity: finding.severity as RiskLevel,
+      };
+    }),
     createdAt: databaseAssessment.createdAt.toISOString(),
   };
 
-  const findingRecords = databaseAssessment.findings.map((finding) => ({
-    id: finding.id,
-    title: finding.title,
-    description: finding.description,
-    severity: finding.severity,
-    isManual: finding.isManual,
-  }));
+  const findingRecords = databaseAssessment.findings.map((finding) => {
+    const decF = decryptFindingFields({
+      ...finding,
+      assessmentId: databaseAssessment.id,
+    });
+    return {
+      id: finding.id,
+      title: decF.title,
+      description: decF.description,
+      severity: finding.severity,
+      isManual: finding.isManual,
+    };
+  });
 
   return (
     <>
