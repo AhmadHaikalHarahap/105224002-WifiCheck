@@ -175,10 +175,55 @@ paths:
                 $ref: "#/components/schemas/FindingList"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
 
+  /integrations/nvd:
+    get:
+      tags: [Integrations]
+      summary: Pencarian kerentanan perangkat router pada NVD CVE API v2.0
+      description: Mencari daftar CVE publik di National Vulnerability Database berdasarkan vendor, model, dan versi firmware router (terproteksi session).
+      operationId: lookupNvdCve
+      parameters:
+        - name: vendor
+          in: query
+          schema:
+            type: string
+          description: Nama vendor router (mis. TP-Link, MikroTik)
+        - name: model
+          in: query
+          schema:
+            type: string
+          description: Model router (mis. Archer C6)
+        - name: firmwareVersion
+          in: query
+          schema:
+            type: string
+          description: Versi firmware router (opsional)
+      responses:
+        "200":
+          description: Hasil pencarian CVE atau status kondisi layanan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NvdLookupResult"
+        "401":
+          $ref: "#/components/responses/Problem"
+
+security:
+  - cookieAuth: []
+
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: Session cookie dari Better Auth (/api/auth/*)
   parameters:
     AssessmentId:
       name: id
@@ -373,3 +418,31 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+
+    NvdLookupResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [found, not_found, incomplete, rate_limited, timeout, error]
+        query:
+          type: string
+        message:
+          type: string
+        recommendations:
+          type: array
+          items:
+            type: string
+        cves:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              description:
+                type: string
+              severity:
+                type: string
+              published:
+                type: string

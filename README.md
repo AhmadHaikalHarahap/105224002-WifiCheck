@@ -208,3 +208,16 @@ WiFi Check terintegrasi dengan **National Vulnerability Database (NVD) CVE API v
 - Jika layanan NVD tidak tersedia, timeout, atau terkena rate limit, pemeriksaan keamanan WiFi utama tetap berjalan normal.
 - Tidak ditemukannya CVE pada NVD **tidak menjamin** perangkat sepenuhnya aman.
 - Konfigurasi opsional `NVD_API_KEY` dapat ditambahkan di `.env` (lihat `.env.example`) untuk meningkatkan batas permintaan API.
+
+
+## Pembaruan Milestone 3 (v0.3)
+
+- **Autentikasi & Sesi**: Menggunakan **Better Auth** (`/api/auth/[...all]`, `/login`, `/register`) dengan session server-side.
+- **RBAC & Kepemilikan Data (`lib/rbac.ts`)**:
+  - `USER`: Membuat, membaca, mengubah, dan menghapus Assessment/Finding miliknya sendiri (`pemilikId`).
+  - `ADMIN`: Mengakses dan mengelola seluruh data lintas pengguna serta mengubah role pengguna (`updateUserRoleAction`).
+  - `AUDITOR`: Hanya memiliki akses baca untuk keperluan audit.
+- **Enkripsi At-Rest (AES-256-GCM)**: Seluruh data sensitif pada `Assessment` (8 kolom `*_enc`) dan `Finding` (2 kolom `*_enc`) dienkripsi menggunakan `ENCRYPTION_KEY` (64 karakter hex) dan didekripsi pada Read Path.
+- **REST API v1 & RFC 9457**: Terdokumentasi pada `docs/api/openapi.yaml` dengan respons error standar `application/problem+json`.
+- **Pengujian Otomatis (`npm test`)**: **76/76 test Vitest lulus** (mencakup RBAC, kepemilikan, REST API v1 + RFC 9457, NVD CVE, AES-256-GCM, Server Actions, dan fingerprint WiFi).
+- **Tag rilis Milestone 3**: `v0.3`
