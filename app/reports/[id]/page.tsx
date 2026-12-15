@@ -1,8 +1,13 @@
 
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { prisma } from '@/lib/prisma';
+import {
+  bolehBacaAssessment,
+  bolehUbahAssessment,
+  wajibSesiAction,
+} from '@/lib/rbac';
 
 import type {
   Assessment,
@@ -14,6 +19,7 @@ import type {
 
 import ReportDetailClient from './ReportDetailClient';
 import FindingManager from '@/components/assessment/FindingManager';
+import NvdCveLookup from '@/components/assessment/NvdCveLookup';
 
 interface ReportPageProps {
   params: Promise<{ id: string }>;
@@ -36,6 +42,11 @@ export default function ReportDetailPage({ params }: ReportPageProps) {
 }
 
 async function ReportDetailData({ params }: ReportPageProps) {
+  const pengguna = await wajibSesiAction();
+  if (!pengguna) {
+    redirect('/login');
+  }
+
   const { id } = await params;
 
   const uuidRegex =
@@ -57,6 +68,10 @@ async function ReportDetailData({ params }: ReportPageProps) {
   });
 
   if (!databaseAssessment) {
+    notFound();
+  }
+
+  if (!bolehBacaAssessment(pengguna, databaseAssessment.pemilikId)) {
     notFound();
   }
 
@@ -103,7 +118,8 @@ async function ReportDetailData({ params }: ReportPageProps) {
       <ReportDetailClient assessment={assessment} />
 
       <div className="bg-slate-50 px-4 pb-12">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <NvdCveLookup />
           <FindingManager
             assessmentId={databaseAssessment.id}
             findings={findingRecords}

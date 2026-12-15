@@ -198,3 +198,13 @@ Tag rilis Milestone 2: `v0.2`
 ---
 
 **WiFi Check — Understand Your Wi-Fi Security**
+
+
+## Integrasi Layanan Eksternal (NVD CVE API)
+
+WiFi Check terintegrasi dengan **National Vulnerability Database (NVD) CVE API v2.0** melalui modul server `lib/integrations/nvd-cve.ts` dan endpoint `GET /api/v1/integrations/nvd` (terproteksi session).
+
+- Pengguna dapat memasukkan **vendor**, **model**, dan **versi firmware** router pada halaman detail laporan (`/reports/[id]`) untuk mencari referensi CVE publik.
+- Jika layanan NVD tidak tersedia, timeout, atau terkena rate limit, pemeriksaan keamanan WiFi utama tetap berjalan normal.
+- Tidak ditemukannya CVE pada NVD **tidak menjamin** perangkat sepenuhnya aman.
+- Konfigurasi opsional `NVD_API_KEY` dapat ditambahkan di `.env` (lihat `.env.example`) untuk meningkatkan batas permintaan API.

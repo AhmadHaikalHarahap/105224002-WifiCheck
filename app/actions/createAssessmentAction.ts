@@ -6,6 +6,7 @@ import { assessmentSchema } from '@/lib/skema';
 import { performAssessment } from '@/lib/assessment-rules';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/lib/generated/prisma/client';
+import { bolehBuatAssessment, wajibSesiAction } from '@/lib/rbac';
 
 export interface CreateAssessmentState {
     success: boolean;
@@ -24,6 +25,21 @@ export interface CreateAssessmentState {
 export async function createAssessmentAction(
     formData: FormData,
 ): Promise<CreateAssessmentState> {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        return {
+            success: false,
+            errors: { _form: ['Autentikasi diperlukan.'] },
+        };
+    }
+
+    if (!bolehBuatAssessment(pengguna)) {
+        return {
+            success: false,
+            errors: { _form: ['Role AUDITOR tidak diizinkan membuat assessment.'] },
+        };
+    }
+
     // Ambil data mentah dari form
     const rawData = {
         ssid: formData.get('ssid'),
@@ -62,6 +78,7 @@ export async function createAssessmentAction(
         // Simpan assessment dan findings sekaligus
         const savedAssessment = await prisma.assessment.create({
             data: {
+                pemilikId: pengguna.id,
                 ssid: input.ssid,
                 securityProtocol: input.securityProtocol,
                 passwordProtection: input.passwordProtection,

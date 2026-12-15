@@ -6,8 +6,17 @@ import { assessmentSchema } from '@/lib/skema';
 import { performAssessment } from '@/lib/assessment-rules';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/lib/generated/prisma/client';
+import { bolehUbahAssessment, wajibSesiAction } from '@/lib/rbac';
 
 export async function updateAssessmentAction(formData: FormData) {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        return {
+            success: false,
+            message: 'Autentikasi diperlukan.',
+        };
+    }
+
     const id = formData.get('id');
 
     // Validasi ID assessment
@@ -40,6 +49,25 @@ export async function updateAssessmentAction(formData: FormData) {
     }
 
     try {
+        const eksisting = await prisma.assessment.findUnique({
+            where: { id },
+            select: { pemilikId: true },
+        });
+
+        if (!eksisting) {
+            return {
+                success: false,
+                message: 'Assessment tidak ditemukan.',
+            };
+        }
+
+        if (!bolehUbahAssessment(pengguna, eksisting.pemilikId)) {
+            return {
+                success: false,
+                message: 'Anda tidak memiliki izin untuk mengubah assessment ini.',
+            };
+        }
+
         const input = validation.data;
 
         // Menjalankan ulang analisis keamanan

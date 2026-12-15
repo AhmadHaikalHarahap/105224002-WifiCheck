@@ -1,8 +1,9 @@
 
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { prisma } from '@/lib/prisma';
+import { bolehUbahAssessment, wajibSesiAction } from '@/lib/rbac';
 import type {
     Assessment,
     RiskLevel,
@@ -32,6 +33,11 @@ export default function EditAssessmentPage({ params }: EditPageProps) {
 }
 
 async function EditAssessmentData({ params }: EditPageProps) {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        redirect('/login');
+    }
+
     const { id } = await params;
 
     const uuidRegex =
@@ -48,6 +54,10 @@ async function EditAssessmentData({ params }: EditPageProps) {
 
     if (!item) {
         notFound();
+    }
+
+    if (!bolehUbahAssessment(pengguna, item.pemilikId)) {
+        redirect(`/reports/${id}`);
     }
 
     const assessment: Assessment = {

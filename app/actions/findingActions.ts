@@ -4,6 +4,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { bolehKelolaFinding, wajibSesiAction } from '@/lib/rbac';
 
 const uuidSchema = z.string().uuid('ID tidak valid.');
 
@@ -32,6 +33,14 @@ function validateFinding(formData: FormData) {
 }
 
 export async function createFindingAction(formData: FormData) {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        return {
+            success: false,
+            message: 'Autentikasi diperlukan.',
+        };
+    }
+
     const assessmentId = formData.get('assessmentId');
 
     const idValidation = uuidSchema.safeParse(assessmentId);
@@ -55,13 +64,20 @@ export async function createFindingAction(formData: FormData) {
     try {
         const assessment = await prisma.assessment.findUnique({
             where: { id: idValidation.data },
-            select: { id: true },
+            select: { id: true, pemilikId: true },
         });
 
         if (!assessment) {
             return {
                 success: false,
                 message: 'Assessment tidak ditemukan.',
+            };
+        }
+
+        if (!bolehKelolaFinding(pengguna, assessment.pemilikId)) {
+            return {
+                success: false,
+                message: 'Anda tidak memiliki izin untuk mengelola temuan pada assessment ini.',
             };
         }
 
@@ -93,6 +109,14 @@ export async function createFindingAction(formData: FormData) {
 }
 
 export async function updateFindingAction(formData: FormData) {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        return {
+            success: false,
+            message: 'Autentikasi diperlukan.',
+        };
+    }
+
     const id = formData.get('id');
     const assessmentId = formData.get('assessmentId');
 
@@ -116,6 +140,25 @@ export async function updateFindingAction(formData: FormData) {
     }
 
     try {
+        const assessment = await prisma.assessment.findUnique({
+            where: { id: assessmentValidation.data },
+            select: { pemilikId: true },
+        });
+
+        if (!assessment) {
+            return {
+                success: false,
+                message: 'Assessment tidak ditemukan.',
+            };
+        }
+
+        if (!bolehKelolaFinding(pengguna, assessment.pemilikId)) {
+            return {
+                success: false,
+                message: 'Anda tidak memiliki izin untuk mengubah temuan pada assessment ini.',
+            };
+        }
+
         const result = await prisma.finding.updateMany({
             where: {
                 id: idValidation.data,
@@ -153,6 +196,14 @@ export async function updateFindingAction(formData: FormData) {
 }
 
 export async function deleteFindingAction(formData: FormData) {
+    const pengguna = await wajibSesiAction();
+    if (!pengguna) {
+        return {
+            success: false,
+            message: 'Autentikasi diperlukan.',
+        };
+    }
+
     const id = formData.get('id');
     const assessmentId = formData.get('assessmentId');
 
@@ -167,6 +218,25 @@ export async function deleteFindingAction(formData: FormData) {
     }
 
     try {
+        const assessment = await prisma.assessment.findUnique({
+            where: { id: assessmentValidation.data },
+            select: { pemilikId: true },
+        });
+
+        if (!assessment) {
+            return {
+                success: false,
+                message: 'Assessment tidak ditemukan.',
+            };
+        }
+
+        if (!bolehKelolaFinding(pengguna, assessment.pemilikId)) {
+            return {
+                success: false,
+                message: 'Anda tidak memiliki izin untuk menghapus temuan pada assessment ini.',
+            };
+        }
+
         const result = await prisma.finding.deleteMany({
             where: {
                 id: idValidation.data,

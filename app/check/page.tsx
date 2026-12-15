@@ -1,10 +1,29 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import PageContainer from '@/components/layout/PageContainer';
 import AssessmentForm from '@/components/assessment/AssessmentForm';
 import { ShieldCheck, HelpCircle } from 'lucide-react';
+import { authClient } from '@/lib/auth-client';
 
 export default function CheckPage() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const role = (session?.user as { role?: string } | undefined)?.role ?? 'USER';
+
+  useEffect(() => {
+    if (!isPending && !session) {
+      router.replace('/login');
+    } else if (!isPending && session && role === 'AUDITOR') {
+      router.replace('/');
+    }
+  }, [isPending, session, role, router]);
+
+  if (isPending || !session || role === 'AUDITOR') {
+    return null;
+  }
+
   return (
     <PageContainer
       title="New Assessment"

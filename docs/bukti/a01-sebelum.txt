@@ -1,0 +1,9 @@
+﻿HTTP/1.1 200 OK
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+content-type: application/json
+Date: Tue, 15 Dec 2026 08:50:54 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"id":"884d1d37-bb09-4e9c-809a-81d858766efa","ssid":"Ani-WiFi-Hacked-By-Budi","securityProtocol":"WPA3","passwordProtection":"strong","wpsEnabled":"disabled","firmwareStatus":"up_to_date","notes":"tersedia: true","riskLevel":"low","summary":"This network configuration follows good security practices. The current settings provide a reasonable level of protection against common threats.","recommendations":["Continue to monitor your network security and keep your router firmware updated."],"createdAt":"2026-12-15T15:50:44.481Z"}

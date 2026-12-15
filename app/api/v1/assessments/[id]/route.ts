@@ -2,6 +2,13 @@ import { Prisma } from '@/lib/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { performAssessment } from '@/lib/assessment-rules';
 import {
+  bolehBacaAssessment,
+  bolehHapusAssessment,
+  bolehUbahAssessment,
+  responDilarang,
+  wajibSesiApi,
+} from '@/lib/rbac';
+import {
   assessmentSelect,
   bacaId,
   bacaJson,
@@ -32,32 +39,42 @@ const rekamanTidakAda = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025';
 
 // GET /api/v1/assessments/{id}
-export async function GET(_request: Request, { params }: Ctx) {
+export async function GET(request: Request, { params }: Ctx) {
+  const authRes = await wajibSesiApi(request);
+  if (!authRes.ok) return authRes.res;
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
   const item = await prisma.assessment.findUnique({
     where: { id },
-    select: assessmentSelect,
+    select: {
+      ...assessmentSelect,
+      pemilikId: true,
+    },
   });
 
-  return item ? Response.json(item) : tidakAda(id);
+  if (!item) return tidakAda(id);
+  if (!bolehBacaAssessment(authRes.pengguna, item.pemilikId)) {
+    return responDilarang('Anda tidak memiliki izin untuk melihat assessment ini.');
+  }
+
+  const { pemilikId: _pemilikId, ...data } = item;
+  return Response.json(data);
 }
 
 // PATCH /api/v1/assessments/{id}: ubah sebagian field dan hitung ulang analisis otomatis
 export async function PATCH(request: Request, { params }: Ctx) {
+  const authRes = await wajibSesiApi(request);
+  if (!authRes.ok) return authRes.res;
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
-
-  const body = await bacaJson(request);
-  if (!body.ok) return body.res;
-
-  const hasil = skemaAssessmentUbah.safeParse(body.data);
-  if (!hasil.success) return galatValidasi(hasil.error);
 
   const eksisting = await prisma.assessment.findUnique({
     where: { id },
     select: {
+      pemilikId: true,
       ssid: true,
       securityProtocol: true,
       passwordProtection: true,
@@ -68,6 +85,15 @@ export async function PATCH(request: Request, { params }: Ctx) {
   });
 
   if (!eksisting) return tidakAda(id);
+  if (!bolehUbahAssessment(authRes.pengguna, eksisting.pemilikId)) {
+    return responDilarang('Anda tidak memiliki izin untuk mengubah assessment ini.');
+  }
+
+  const body = await bacaJson(request);
+  if (!body.ok) return body.res;
+
+  const hasil = skemaAssessmentUbah.safeParse(body.data);
+  if (!hasil.success) return galatValidasi(hasil.error);
 
   const gabungan = {
     ssid: hasil.data.ssid ?? eksisting.ssid,
@@ -118,7 +144,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
 }
 
 // DELETE /api/v1/assessments/{id}
-export async function DELETE(_request: Request, { params }: Ctx) {
+export async function DELETE(request: Request, { params }: Ctx) {
+  const authRes = await wajibSesiApi(request);
+  if (!authRes.ok) return authRes.res;
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
@@ -126,6 +155,7 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     where: { id },
     select: {
       id: true,
+      pemilikId: true,
       _count: {
         select: {
           findings: { where: { isManual: true } },
@@ -135,6 +165,9 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   });
 
   if (!eksisting) return tidakAda(id);
+  if (!bolehHapusAssessment(authRes.pengguna, eksisting.pemilikId)) {
+    return responDilarang('Anda tidak memiliki izin untuk menghapus assessment ini.');
+  }
 
   const jumlahTemuanManual = eksisting._count.findings;
   if (jumlahTemuanManual > 0) {

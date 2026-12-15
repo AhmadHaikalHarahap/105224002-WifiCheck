@@ -1,5 +1,7 @@
 
+import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { filterKepemilikanAssessment, wajibSesiAction } from '@/lib/rbac';
 import type {
   Assessment,
   RiskLevel,
@@ -10,7 +12,13 @@ import type {
 import HistoryContent from '@/components/assessment/HistoryContent';
 
 export default async function HistoryPage() {
+  const pengguna = await wajibSesiAction();
+  if (!pengguna) {
+    redirect('/login');
+  }
+
   const databaseAssessments = await prisma.assessment.findMany({
+    where: filterKepemilikanAssessment(pengguna),
     include: {
       findings: true,
     },

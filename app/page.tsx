@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -16,9 +18,23 @@ import RecommendationCard from '@/components/dashboard/RecommendationCard';
 import AssessmentTable from '@/components/assessment/AssessmentTable';
 import EmptyState from '@/components/assessment/EmptyState';
 import { useAssessments } from '@/components/providers/AssessmentProvider';
+import { authClient } from '@/lib/auth-client';
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
   const { assessments } = useAssessments();
+  const role = (session?.user as { role?: string } | undefined)?.role ?? 'USER';
+
+  useEffect(() => {
+    if (!isPending && !session) {
+      router.replace('/login');
+    }
+  }, [isPending, session, router]);
+
+  if (isPending || !session) {
+    return null;
+  }
 
   // Dynamically calculate metrics from the shared assessment collection
   const totalAssessments = assessments.length;

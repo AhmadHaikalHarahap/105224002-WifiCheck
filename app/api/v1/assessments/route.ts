@@ -10,9 +10,18 @@ import {
   problem,
 } from '@/lib/api/problem';
 import { skemaAssessmentBaru, skemaKueriAssessment } from '@/lib/skema';
+import {
+  bolehBuatAssessment,
+  filterKepemilikanAssessment,
+  responDilarang,
+  wajibSesiApi,
+} from '@/lib/rbac';
 
 // GET /api/v1/assessments?page=1&limit=10&riskLevel=high&securityProtocol=wpa2
 export async function GET(request: NextRequest) {
+  const authRes = await wajibSesiApi(request);
+  if (!authRes.ok) return authRes.res;
+
   const kueri = skemaKueriAssessment.safeParse(
     Object.fromEntries(request.nextUrl.searchParams),
   );
@@ -26,6 +35,7 @@ export async function GET(request: NextRequest) {
 
   const { page, limit, riskLevel, securityProtocol } = kueri.data;
   const where: Prisma.AssessmentWhereInput = {
+    ...filterKepemilikanAssessment(authRes.pengguna),
     ...(riskLevel ? { riskLevel } : {}),
     ...(securityProtocol ? { securityProtocol } : {}),
   };
@@ -54,6 +64,13 @@ export async function GET(request: NextRequest) {
 
 // POST /api/v1/assessments
 export async function POST(request: Request) {
+  const authRes = await wajibSesiApi(request);
+  if (!authRes.ok) return authRes.res;
+
+  if (!bolehBuatAssessment(authRes.pengguna)) {
+    return responDilarang('Role AUDITOR tidak diizinkan membuat assessment.');
+  }
+
   const body = await bacaJson(request);
   if (!body.ok) return body.res; // 400: body bukan objek JSON valid
 
@@ -65,6 +82,7 @@ export async function POST(request: Request) {
 
   const item = await prisma.assessment.create({
     data: {
+      pemilikId: authRes.pengguna.id,
       ssid: input.ssid,
       securityProtocol: input.securityProtocol,
       passwordProtection: input.passwordProtection,
