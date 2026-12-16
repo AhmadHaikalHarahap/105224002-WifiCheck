@@ -24,6 +24,8 @@ tags:
     description: Operasi koleksi dan entitas tunggal evaluasi keamanan jaringan Wi-Fi
   - name: Findings
     description: Resource bersarang daftar temuan keamanan (otomatis dan manual)
+  - name: Cuaca
+    description: Informasi suhu terkini dari layanan cuaca eksternal (Open-Meteo)
 
 paths:
   /assessments:
@@ -176,6 +178,30 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+
+  /cuaca:
+    get:
+      tags: [Cuaca]
+      summary: Suhu dan waktu cuaca terkini
+      description: Mengambil data suhu terkini dari layanan cuaca eksternal (Open-Meteo) dengan batas waktu 3 detik dan tanpa cache.
+      operationId: ambilCuaca
+      responses:
+        "200":
+          description: Data cuaca terkini berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suhuC, waktu]
+                properties:
+                  suhuC:
+                    type: number
+                    example: 31.2
+                  waktu:
+                    type: string
+                    example: "2026-10-16T15:30"
+        "503":
           $ref: "#/components/responses/Problem"
 
 components:

@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { Prisma } from '@/lib/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { performAssessment } from '@/lib/assessment-rules';
@@ -110,6 +111,8 @@ export async function PATCH(request: Request, { params }: Ctx) {
       select: assessmentSelect,
     });
 
+    revalidateTag('assessment', 'max');
+
     return Response.json(diperbarui);
   } catch (e) {
     if (rekamanTidakAda(e)) return tidakAda(id);
@@ -149,6 +152,8 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     if (rekamanTidakAda(e)) return tidakAda(id);
     throw e;
   }
+
+  revalidateTag('assessment', 'max');
 
   return new Response(null, { status: 204 });
 }

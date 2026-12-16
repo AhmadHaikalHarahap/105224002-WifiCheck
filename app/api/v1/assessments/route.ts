@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/lib/generated/prisma/client';
@@ -85,6 +86,8 @@ export async function POST(request: Request) {
     },
     select: assessmentSelect,
   });
+
+  revalidateTag('assessment', 'max');
 
   return Response.json(item, {
     status: 201,

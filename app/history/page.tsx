@@ -1,46 +1,28 @@
-
-import { prisma } from '@/lib/prisma';
-import type {
-  Assessment,
-  RiskLevel,
-  SecurityProtocol,
-  ProtectionStatus,
-  FirmwareStatus,
-} from '@/types/assessment';
+import { Suspense } from 'react';
+import { daftarAssessmentPublik } from '@/lib/layanan/assessment';
 import HistoryContent from '@/components/assessment/HistoryContent';
+import KartuCuaca from '@/components/KartuCuaca';
 
 export default async function HistoryPage() {
-  const databaseAssessments = await prisma.assessment.findMany({
-    include: {
-      findings: true,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
+  const { items, diambilPada } = await daftarAssessmentPublik();
+
+  const waktuWib = new Date(diambilPada).toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Jakarta',
   });
 
-  const assessments: Assessment[] = databaseAssessments.map((item) => ({
-    id: item.id,
-    ssid: item.ssid,
-    securityProtocol: item.securityProtocol as SecurityProtocol,
-    passwordProtection: item.passwordProtection as ProtectionStatus,
-    wpsEnabled: item.wpsEnabled as ProtectionStatus,
-    firmwareStatus: item.firmwareStatus as FirmwareStatus,
-    notes: item.notes,
-    riskLevel: item.riskLevel as RiskLevel,
-    summary: item.summary,
-    recommendations: Array.isArray(item.recommendations)
-      ? item.recommendations.filter(
-        (value): value is string => typeof value === 'string',
-      )
-      : [],
-    findings: item.findings.map((finding) => ({
-      title: finding.title,
-      description: finding.description,
-      severity: finding.severity as RiskLevel,
-    })),
-    createdAt: item.createdAt.toISOString(),
-  }));
-
-  return <HistoryContent assessments={assessments} />;
+  return (
+    <HistoryContent
+      assessments={items}
+      waktuDiambil={waktuWib}
+      kartuCuaca={
+        <Suspense
+          fallback={
+            <p className="text-xs text-slate-500">Memuat suhu kampus…</p>
+          }
+        >
+          <KartuCuaca />
+        </Suspense>
+      }
+    />
+  );
 }
