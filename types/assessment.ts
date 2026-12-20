@@ -27,6 +27,22 @@ export interface AssessmentFinding {
   severity: RiskLevel;
 }
 
+// Digital signature verification status summary (safe for client display)
+export type SignatureStatus =
+  | 'valid'
+  | 'invalid'
+  | 'unsigned'
+  | 'key_not_found';
+
+export interface SignatureVerificationSummary {
+  status: SignatureStatus;
+  algorithm?: string;
+  keyId?: string;
+  signedAt?: string;
+  payloadDigest?: string;
+  reason?: string;
+}
+
 // Complete assessment record
 export interface Assessment {
   id: string;

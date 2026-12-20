@@ -7,6 +7,7 @@ import {
   encryptAssessmentFields,
   encryptFindingFields,
 } from '@/lib/assessment-crypto';
+import { INVALIDATED_SIGNATURE_DATA } from '@/lib/signature';
 import {
   bolehBacaAssessment,
   bolehHapusAssessment,
@@ -147,6 +148,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
         riskLevel: analisis.riskLevel,
         summary: null,
         recommendations: Prisma.DbNull,
+        ...INVALIDATED_SIGNATURE_DATA,
         ssid_enc: enc.ssid_enc as unknown as Prisma.InputJsonValue,
         securityProtocol_enc: enc.securityProtocol_enc as unknown as Prisma.InputJsonValue,
         passwordProtection_enc: enc.passwordProtection_enc as unknown as Prisma.InputJsonValue,

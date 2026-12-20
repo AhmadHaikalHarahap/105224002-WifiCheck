@@ -63,6 +63,13 @@ export function bolehUbahRole(pengguna: PenggunaSesi): boolean {
   return pengguna.role === 'ADMIN';
 }
 
+export function bolehTandaTanganLaporan(
+  pengguna: PenggunaSesi,
+  pemilikId: string | null,
+): boolean {
+  return bolehUbahAssessment(pengguna, pemilikId);
+}
+
 export function filterKepemilikanAssessment(pengguna: PenggunaSesi): {
   pemilikId?: string;
 } {

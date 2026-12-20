@@ -28,6 +28,10 @@ model Assessment {
   recommendations        Json?
   recommendations_enc    Json?
   pemilikId              String?
+  signature              String?   @db.Text
+  signatureAlgorithm     String?   @db.VarChar(32)
+  signatureKeyId         String?   @db.VarChar(64)
+  signedAt               DateTime?
   createdAt              DateTime  @default(now())
 
   findings           Finding[]

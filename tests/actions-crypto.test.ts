@@ -7,6 +7,8 @@ const mockAssessmentFindUnique = vi.fn();
 const mockAssessmentUpdate = vi.fn();
 const mockFindingCreate = vi.fn();
 
+const mockTransaction = vi.fn();
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
@@ -19,8 +21,8 @@ vi.mock('@/lib/rbac', async (importOriginal) => {
   };
 });
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  const txClient = {
     assessment: {
       create: (...args: unknown[]) => mockAssessmentCreate(...args),
       findUnique: (...args: unknown[]) => mockAssessmentFindUnique(...args),
@@ -29,8 +31,14 @@ vi.mock('@/lib/prisma', () => ({
     finding: {
       create: (...args: unknown[]) => mockFindingCreate(...args),
     },
-  },
-}));
+  };
+  return {
+    prisma: {
+      ...txClient,
+      $transaction: (...args: unknown[]) => mockTransaction(...args),
+    },
+  };
+});
 
 import { createAssessmentAction } from '@/app/actions/createAssessmentAction';
 import { updateAssessmentAction } from '@/app/actions/updateAssessmentAction';
@@ -62,6 +70,18 @@ function makeAssessmentFormData(extra?: Record<string, string>) {
 describe('Server Actions + AES-256-GCM & RBAC', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockTransaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        assessment: {
+          create: (...args: unknown[]) => mockAssessmentCreate(...args),
+          findUnique: (...args: unknown[]) => mockAssessmentFindUnique(...args),
+          update: (...args: unknown[]) => mockAssessmentUpdate(...args),
+        },
+        finding: {
+          create: (...args: unknown[]) => mockFindingCreate(...args),
+        },
+      }),
+    );
     process.env.ENCRYPTION_KEY =
       '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
   });
@@ -114,6 +134,7 @@ describe('Server Actions + AES-256-GCM & RBAC', () => {
       pemilikId: 'user-a',
     });
     mockFindingCreate.mockResolvedValue({ id: 'f-1' });
+    mockAssessmentUpdate.mockResolvedValue({ id: assessmentId });
 
     const fd = new FormData();
     fd.set('assessmentId', assessmentId);
@@ -123,6 +144,7 @@ describe('Server Actions + AES-256-GCM & RBAC', () => {
 
     const res = await createFindingAction(fd);
     expect(res.success).toBe(true);
+    expect(mockTransaction).toHaveBeenCalledTimes(1);
     expect(mockFindingCreate).toHaveBeenCalledTimes(1);
 
     const findingData = mockFindingCreate.mock.calls[0][0].data;
@@ -130,6 +152,18 @@ describe('Server Actions + AES-256-GCM & RBAC', () => {
     expect(findingData.description).toBeNull();
     expect(findingData.title_enc).toHaveProperty('ciphertext');
     expect(findingData.description_enc).toHaveProperty('ciphertext');
+
+    // Memastikan metadata tanda tangan diinvalidasi pada transaksi yang sama
+    expect(mockAssessmentUpdate).toHaveBeenCalledTimes(1);
+    expect(mockAssessmentUpdate).toHaveBeenCalledWith({
+      where: { id: assessmentId },
+      data: {
+        signature: null,
+        signatureAlgorithm: null,
+        signatureKeyId: null,
+        signedAt: null,
+      },
+    });
   });
 
   it('4. Pengguna tidak bisa mengubah assessment pengguna lain', async () => {

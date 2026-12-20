@@ -22,6 +22,11 @@
 import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import {
+  getActiveEncryptionKey,
+  getDecryptionKey,
+  validateKeyId,
+} from "./key-manager";
 
 // ── Konstanta ──────────────────────────────────────────────────────────────────
 
@@ -29,7 +34,6 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const SCHEMA_VERSION = 1 as const;
 
 const ALGORITHM = "aes-256-gcm" as const;
-const KEY_BYTES = 32; // 256 bit
 const NONCE_BYTES = 12; // 96 bit (GCM nonce standar)
 const TAG_BYTES = 16; // 128 bit
 
@@ -45,60 +49,8 @@ export interface EncryptedPayload {
   authTag: string;
   /** Versi skema enkripsi. Saat ini selalu 1. */
   version: number;
-}
-
-// ── Validasi kunci ─────────────────────────────────────────────────────────────
-
-/**
- * Memuat dan memvalidasi kunci enkripsi dari environment variable ENCRYPTION_KEY.
- *
- * Fungsi ini dieksekusi sekali saat modul dimuat. Jika kunci tidak valid,
- * modul akan melempar error dan tidak dapat digunakan.
- *
- * @throws {Error} Jika kunci kosong, bukan hex valid, atau bukan 64 karakter.
- * @returns Buffer kunci 32 byte yang siap digunakan.
- */
-function loadEncryptionKey(): Buffer {
-  const raw = process.env.ENCRYPTION_KEY;
-
-  if (!raw || raw.trim() === "") {
-    throw new Error(
-      "ENCRYPTION_KEY tidak ditemukan atau kosong. " +
-      "Atur environment variable ENCRYPTION_KEY dengan nilai hex 64 karakter.",
-    );
-  }
-
-  const trimmed = raw.trim();
-
-  if (trimmed.length !== KEY_BYTES * 2) {
-    throw new Error(
-      `ENCRYPTION_KEY harus tepat ${KEY_BYTES * 2} karakter hex (${KEY_BYTES} byte), ` +
-      `namun diterima ${trimmed.length} karakter.`,
-    );
-  }
-
-  if (!/^[0-9a-fA-F]+$/.test(trimmed)) {
-    throw new Error(
-      "ENCRYPTION_KEY mengandung karakter tidak valid. " +
-      "Hanya karakter hex [0-9a-fA-F] yang diizinkan.",
-    );
-  }
-
-  return Buffer.from(trimmed, "hex");
-}
-
-/**
- * Kunci enkripsi yang dimuat saat modul diinisialisasi.
- * Lazy-loaded agar pengujian dapat menyetel env sebelum impor pertama;
- * tetapi agar tidak diekspos ke bundler sisi-klien, kita tidak mengekspornya.
- */
-let _keyCache: Buffer | null = null;
-
-function getKey(): Buffer {
-  if (_keyCache === null) {
-    _keyCache = loadEncryptionKey();
-  }
-  return _keyCache;
+  /** Identitas versi kunci enkripsi (opsional untuk kompatibilitas payload legacy v1). */
+  keyId?: string;
 }
 
 // ── Validasi payload ───────────────────────────────────────────────────────────
@@ -145,6 +97,11 @@ function validatePayload(payload: unknown): asserts payload is EncryptedPayload 
   assertHex(p.nonce, "nonce", NONCE_BYTES);
   assertHex(p.authTag, "authTag", TAG_BYTES);
 
+  // Validasi keyId jika tersedia (opsional untuk kompatibilitas payload legacy)
+  if (p.keyId !== undefined && p.keyId !== null) {
+    validateKeyId(p.keyId);
+  }
+
   // ciphertext: string hex panjang genap; boleh kosong jika plaintext adalah string kosong
   if (typeof p.ciphertext !== "string") {
     throw new TypeError("Field 'ciphertext' harus berupa string.");
@@ -183,11 +140,11 @@ export function encryptData(plaintext: string, aad: string): EncryptedPayload {
     throw new TypeError("Plaintext harus berupa string.");
   }
 
-  const key = getKey();
+  const activeKey = getActiveEncryptionKey();
   const nonce = randomBytes(NONCE_BYTES);
 
   // authTagLength: 16 byte (128 bit) — diatur lewat options createCipheriv
-  const cipher = createCipheriv(ALGORITHM, key, nonce, { authTagLength: TAG_BYTES });
+  const cipher = createCipheriv(ALGORITHM, activeKey.key, nonce, { authTagLength: TAG_BYTES });
 
   // Setel AAD sebelum update/final
   cipher.setAAD(Buffer.from(aad, "utf8"), { plaintextLength: Buffer.byteLength(plaintext, "utf8") });
@@ -204,6 +161,7 @@ export function encryptData(plaintext: string, aad: string): EncryptedPayload {
     nonce: nonce.toString("hex"),
     authTag: authTag.toString("hex"),
     version: SCHEMA_VERSION,
+    keyId: activeKey.keyId,
   };
 }
 
@@ -230,13 +188,13 @@ export function decryptData(encryptedPayload: unknown, aad: string): string {
   validateAad(aad);
   validatePayload(encryptedPayload);
 
-  const key = getKey();
+  const keyEntry = getDecryptionKey(encryptedPayload.keyId);
 
   const nonceBuf = Buffer.from(encryptedPayload.nonce, "hex");
   const authTagBuf = Buffer.from(encryptedPayload.authTag, "hex");
   const ciphertextBuf = Buffer.from(encryptedPayload.ciphertext, "hex");
 
-  const decipher = createDecipheriv(ALGORITHM, key, nonceBuf, { authTagLength: TAG_BYTES });
+  const decipher = createDecipheriv(ALGORITHM, keyEntry.key, nonceBuf, { authTagLength: TAG_BYTES });
   decipher.setAuthTag(authTagBuf);
 
   // Setel AAD sebelum update/final — WAJIB cocok dengan yang digunakan saat enkripsi

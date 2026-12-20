@@ -221,3 +221,15 @@ WiFi Check terintegrasi dengan **National Vulnerability Database (NVD) CVE API v
 - **REST API v1 & RFC 9457**: Terdokumentasi pada `docs/api/openapi.yaml` dengan respons error standar `application/problem+json`.
 - **Pengujian Otomatis (`npm test`)**: **76/76 test Vitest lulus** (mencakup RBAC, kepemilikan, REST API v1 + RFC 9457, NVD CVE, AES-256-GCM, Server Actions, dan fingerprint WiFi).
 - **Tag rilis Milestone 3**: `v0.3`
+
+## Tugas 3 Kriptografi (`kripto-v0.3`)
+
+- **Digital Signature Laporan (Ed25519)**: Laporan hasil pemeriksaan keamanan WiFi ditandatangani di server menggunakan modul `lib/signature.ts` (`node:crypto`) atas representasi kanonis deterministik yang mencakup seluruh atribut laporan dan `findings` terurut. Status tanda tangan (`valid`, `invalid`, `unsigned`, `key_not_found`) ditampilkan pada `/reports/[id]`, dan tanda tangan otomatis diinvalidasi ketika laporan atau temuan berubah.
+- **Manajemen Kunci AES-256-GCM**: Modul `lib/key-manager.ts` menambahkan dukungan `keyId`, status kunci (`active`, `decrypt_only`, `revoked`), kompatibilitas mundur dengan `ENCRYPTION_KEY` (`legacy-v1`), serta utilitas rotasi idempoten di `scripts/rotate-keys.ts`.
+- **Variabel Environment**: Lihat `.env.example` untuk placeholder `ENCRYPTION_KEY`, `ENCRYPTION_KEYS`, `ENCRYPTION_ACTIVE_KEY_ID`, `SIGNING_KEY_ID`, `SIGNING_PRIVATE_KEY`, `SIGNING_PUBLIC_KEY`, dan `SIGNING_PUBLIC_KEYS`. Jangan pernah memasukkan kunci asli ke repository.
+- **Pengujian Otomatis (`npm test`)**: **9 file test, 95/95 test Vitest lulus** (termasuk `tests/signature.test.ts` dan `tests/key-manager.test.ts`).
+- **Dokumentasi Tugas 3**:
+  - `docs/kripto/KEPUTUSAN.md`
+  - `docs/kripto/bagian-a-digital-signature.md`
+  - `docs/kripto/bagian-b-manajemen-kunci.md`
+  - `docs/kripto/AI_LOG.md`

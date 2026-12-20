@@ -12,6 +12,10 @@ import {
     encryptAssessmentFields,
     encryptFindingFields,
 } from '@/lib/assessment-crypto';
+import {
+    isSigningConfigured,
+    signReport,
+} from '@/lib/signature';
 
 export interface CreateAssessmentState {
     success: boolean;
@@ -80,6 +84,7 @@ export async function createAssessmentAction(
         // Jalankan aturan penilaian keamanan WiFi
         const result = performAssessment(input);
         const assessmentId = randomUUID();
+        const createdAt = new Date();
         const encryptedAssessment = encryptAssessmentFields(assessmentId, {
             ssid: input.ssid,
             securityProtocol: input.securityProtocol,
@@ -91,11 +96,35 @@ export async function createAssessmentAction(
             recommendations: result.recommendations,
         });
 
+        // Tanda tangan digital Ed25519 otomatis jika kunci penandatanganan tersedia di server
+        const signatureData = isSigningConfigured()
+            ? signReport({
+                  id: assessmentId,
+                  ssid: input.ssid,
+                  securityProtocol: input.securityProtocol,
+                  passwordProtection: input.passwordProtection,
+                  wpsEnabled: input.wpsEnabled,
+                  firmwareStatus: input.firmwareStatus,
+                  notes: input.notes,
+                  riskLevel: result.riskLevel,
+                  summary: result.summary,
+                  recommendations: result.recommendations,
+                  findings: result.findings.map((finding) => ({
+                      title: finding.title,
+                      description: finding.description,
+                      severity: finding.severity,
+                      isManual: false,
+                  })),
+                  createdAt,
+              })
+            : null;
+
         // Simpan assessment dan findings sekaligus (plaintext null + ciphertext AES-256-GCM)
         const savedAssessment = await prisma.assessment.create({
             data: {
                 id: assessmentId,
                 pemilikId: pengguna.id,
+                createdAt,
                 ssid: null,
                 securityProtocol: null,
                 passwordProtection: null,
@@ -113,6 +142,14 @@ export async function createAssessmentAction(
                 notes_enc: encryptedAssessment.notes_enc as unknown as Prisma.InputJsonValue,
                 summary_enc: encryptedAssessment.summary_enc as unknown as Prisma.InputJsonValue,
                 recommendations_enc: encryptedAssessment.recommendations_enc as unknown as Prisma.InputJsonValue,
+                ...(signatureData
+                    ? {
+                          signature: signatureData.signature,
+                          signatureAlgorithm: signatureData.signatureAlgorithm,
+                          signatureKeyId: signatureData.signatureKeyId,
+                          signedAt: new Date(signatureData.signedAt),
+                      }
+                    : {}),
                 findings: {
                     create: result.findings.map((finding) => {
                         const findingId = randomUUID();

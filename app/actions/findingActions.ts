@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/lib/generated/prisma/client';
 import { bolehKelolaFinding, wajibSesiAction } from '@/lib/rbac';
 import { encryptFindingFields } from '@/lib/assessment-crypto';
+import { INVALIDATED_SIGNATURE_DATA } from '@/lib/signature';
 
 const uuidSchema = z.string().uuid('ID tidak valid.');
 
@@ -90,17 +91,25 @@ export async function createFindingAction(formData: FormData) {
             description: validation.data.description,
         });
 
-        await prisma.finding.create({
-            data: {
-                id: findingId,
-                assessmentId: assessment.id,
-                title: null,
-                description: null,
-                title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
-                description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
-                severity: validation.data.severity,
-                isManual: true,
-            },
+        await prisma.$transaction(async (tx) => {
+            await tx.finding.create({
+                data: {
+                    id: findingId,
+                    assessmentId: assessment.id,
+                    title: null,
+                    description: null,
+                    title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
+                    description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
+                    severity: validation.data.severity,
+                    isManual: true,
+                },
+            });
+
+            // Invalidasi tanda tangan lama karena isi laporan berubah
+            await tx.assessment.update({
+                where: { id: assessment.id },
+                data: { ...INVALIDATED_SIGNATURE_DATA },
+            });
         });
 
         revalidatePath(`/reports/${assessment.id}`);
@@ -180,19 +189,31 @@ export async function updateFindingAction(formData: FormData) {
             },
         );
 
-        const result = await prisma.finding.updateMany({
-            where: {
-                id: idValidation.data,
-                assessmentId: assessmentValidation.data,
-                isManual: true,
-            },
-            data: {
-                title: null,
-                description: null,
-                title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
-                description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
-                severity: validation.data.severity,
-            },
+        const result = await prisma.$transaction(async (tx) => {
+            const updated = await tx.finding.updateMany({
+                where: {
+                    id: idValidation.data,
+                    assessmentId: assessmentValidation.data,
+                    isManual: true,
+                },
+                data: {
+                    title: null,
+                    description: null,
+                    title_enc: encryptedFinding.title_enc as unknown as Prisma.InputJsonValue,
+                    description_enc: encryptedFinding.description_enc as unknown as Prisma.InputJsonValue,
+                    severity: validation.data.severity,
+                },
+            });
+
+            if (updated.count > 0) {
+                // Invalidasi tanda tangan lama karena isi laporan berubah
+                await tx.assessment.update({
+                    where: { id: assessmentValidation.data },
+                    data: { ...INVALIDATED_SIGNATURE_DATA },
+                });
+            }
+
+            return updated;
         });
 
         if (result.count === 0) {
@@ -260,12 +281,24 @@ export async function deleteFindingAction(formData: FormData) {
             };
         }
 
-        const result = await prisma.finding.deleteMany({
-            where: {
-                id: idValidation.data,
-                assessmentId: assessmentValidation.data,
-                isManual: true,
-            },
+        const result = await prisma.$transaction(async (tx) => {
+            const deleted = await tx.finding.deleteMany({
+                where: {
+                    id: idValidation.data,
+                    assessmentId: assessmentValidation.data,
+                    isManual: true,
+                },
+            });
+
+            if (deleted.count > 0) {
+                // Invalidasi tanda tangan lama karena isi laporan berubah
+                await tx.assessment.update({
+                    where: { id: assessmentValidation.data },
+                    data: { ...INVALIDATED_SIGNATURE_DATA },
+                });
+            }
+
+            return deleted;
         });
 
         if (result.count === 0) {

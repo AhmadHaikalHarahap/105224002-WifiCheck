@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Assessment"
+  ADD COLUMN IF NOT EXISTS "signature" TEXT,
+  ADD COLUMN IF NOT EXISTS "signatureAlgorithm" VARCHAR(32),
+  ADD COLUMN IF NOT EXISTS "signatureKeyId" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "signedAt" TIMESTAMP(3);

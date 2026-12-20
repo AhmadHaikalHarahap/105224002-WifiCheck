@@ -12,6 +12,7 @@ import {
     encryptAssessmentFields,
     encryptFindingFields,
 } from '@/lib/assessment-crypto';
+import { INVALIDATED_SIGNATURE_DATA } from '@/lib/signature';
 
 export async function updateAssessmentAction(formData: FormData) {
     const pengguna = await wajibSesiAction();
@@ -103,6 +104,7 @@ export async function updateAssessmentAction(formData: FormData) {
                 summary: null,
 
                 recommendations: Prisma.DbNull,
+                ...INVALIDATED_SIGNATURE_DATA,
                 ssid_enc: encryptedAssessment.ssid_enc as unknown as Prisma.InputJsonValue,
                 securityProtocol_enc: encryptedAssessment.securityProtocol_enc as unknown as Prisma.InputJsonValue,
                 passwordProtection_enc: encryptedAssessment.passwordProtection_enc as unknown as Prisma.InputJsonValue,

@@ -19,6 +19,7 @@ import {
 
 import PageContainer from '@/components/layout/PageContainer';
 import RiskBadge from '@/components/assessment/RiskBadge';
+import SignatureStatusCard from '@/components/assessment/SignatureStatusCard';
 
 import {
   SECURITY_PROTOCOL_LABELS,
@@ -26,14 +27,23 @@ import {
   FIRMWARE_STATUS_LABELS,
 } from '@/types/assessment';
 
-import type { Assessment } from '@/types/assessment';
+import type {
+  Assessment,
+  SignatureVerificationSummary,
+} from '@/types/assessment';
 
 interface ReportDetailClientProps {
   assessment: Assessment;
+  signatureStatus: SignatureVerificationSummary;
+  canSign: boolean;
+  signingConfigured: boolean;
 }
 
 export default function ReportDetailClient({
   assessment,
+  signatureStatus,
+  canSign,
+  signingConfigured,
 }: ReportDetailClientProps) {
   const formattedDate = new Date(assessment.createdAt).toLocaleDateString(
     'en-US',
@@ -108,6 +118,14 @@ export default function ReportDetailClient({
             <p>{assessment.summary}</p>
           </div>
         </div>
+
+        {/* Digital Signature Verification Card */}
+        <SignatureStatusCard
+          assessmentId={assessment.id}
+          initialStatus={signatureStatus}
+          canSign={canSign}
+          signingConfigured={signingConfigured}
+        />
 
         {/* Technical Configuration */}
         <div className="rounded-xl border border-card-border bg-card p-6 shadow-xs">
@@ -307,16 +325,14 @@ export default function ReportDetailClient({
 
             <div>
               <h3 className="font-bold text-sm text-cyan-950">
-                Milestone 1 Architecture &amp; Future Cryptography Scope
+                Cryptography Architecture (v0.3)
               </h3>
 
               <p className="mt-1.5 leading-relaxed text-cyan-900">
-                This assessment was produced purely via transparent
-                rule evaluation. In subsequent milestones (Milestones 2 &amp; 3),
-                canonicalized configuration structures will generate
-                verifiable cryptographic fingerprints (such as SHA-256
-                integrity digests) and connect to server-side threat
-                validation engines.
+                Sensitive assessment fields are protected at rest using
+                AES-256-GCM authenticated encryption, while report integrity and
+                authenticity are verified with Ed25519 digital signatures over a
+                deterministic canonical representation of the report.
               </p>
             </div>
           </div>
