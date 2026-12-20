@@ -1,4 +1,5 @@
 
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { filterKepemilikanAssessment, wajibSesiAction } from '@/lib/rbac';
@@ -15,7 +16,23 @@ import type {
 } from '@/types/assessment';
 import HistoryContent from '@/components/assessment/HistoryContent';
 
-export default async function HistoryPage() {
+export default function HistoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50">
+          <p className="text-sm text-slate-600">
+            Loading assessment history...
+          </p>
+        </div>
+      }
+    >
+      <HistoryData />
+    </Suspense>
+  );
+}
+
+async function HistoryData() {
   const pengguna = await wajibSesiAction();
   if (!pengguna) {
     redirect('/login');
